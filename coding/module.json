@@ -1,0 +1,13 @@
+{
+  "id": "core.coding",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "runtime": "main",
+  "provides": [
+    "core.coding.tree",
+    "core.coding.file",
+    "core.coding.buffer",
+    "core.coding.agent"
+  ],
+  "requires": ["core.file", "core.storage", "core.checkpoint", "core.eventBus"]
+}
