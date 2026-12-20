@@ -1,0 +1,8 @@
+{
+  "id": "core.processHost",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "runtime": "main",
+  "provides": ["core.processHost"],
+  "requires": ["core.permissionGate"]
+}

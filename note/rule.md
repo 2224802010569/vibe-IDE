@@ -22,7 +22,7 @@
 * Discuss directions and ways to solve the problem
 * Be as concise as possible, prioritizing key points over minor details, and prefer text diagrams
 * Mode hints: "evaluate", "propose", "discuss", "design"
-* Review `note.m1` and `test.md`
+* Read `note.ml` and `test.md` if have
 
 ## Compliance Level 2
 

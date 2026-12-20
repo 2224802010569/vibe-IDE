@@ -1,0 +1,8 @@
+{
+  "id": "core.commandRegistry",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "runtime": "main",
+  "provides": ["core.commandRegistry"],
+  "requires": ["core.eventBus", "core.permissionGate"]
+}

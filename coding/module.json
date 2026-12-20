@@ -9,5 +9,15 @@
     "core.coding.buffer",
     "core.coding.agent"
   ],
-  "requires": ["core.file", "core.storage", "core.checkpoint", "core.eventBus"]
+  "requires": ["core.storage", "core.eventBus"],
+  "optional": ["core.checkpoint"],
+  "permissions": [
+    "state.read:core.coding.*",
+    "state.write:core.coding.*",
+    "slot.sidebar",
+    "slot.main",
+    "command.invoke:core.coding.*",
+    "event.publish:core.coding.*"
+  ],
+  "entry": "api/adapters/hosted/entry.ts"
 }

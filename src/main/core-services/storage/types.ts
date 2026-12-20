@@ -1,22 +1,22 @@
-export type Scope =
-  | { readonly kind: 'app' }
-  | { readonly kind: 'workspace'; readonly workspaceId: string };
+import type {
+  BatchOperation,
+  Entry,
+  Key,
+  Namespace,
+  Scope,
+  StorageChangedEvent,
+  StorageValue,
+} from '../../../../shared/contract';
 
-export type Key = string;
-
-export type Namespace = string;
-
-export type StorageValue = unknown;
-
-export interface Entry {
-  readonly key: Key;
-  readonly value: StorageValue;
-  readonly updatedAt: number;
-}
-
-export type BatchOperation =
-  | { readonly type: 'set'; readonly key: Key; readonly value: StorageValue }
-  | { readonly type: 'delete'; readonly key: Key };
+export type {
+  BatchOperation,
+  Entry,
+  Key,
+  Namespace,
+  Scope,
+  StorageChangedEvent,
+  StorageValue,
+};
 
 export type BackupReason = 'manual' | 'scheduled' | 'pre-migration';
 
@@ -33,14 +33,6 @@ export interface BackupMeta {
 export interface RetentionPolicy {
   readonly maxCount?: number;
   readonly maxAgeMs?: number;
-}
-
-export interface StorageChangedEvent {
-  readonly type: 'storage.changed';
-  readonly scope: Scope;
-  readonly keys: readonly Key[];
-  readonly reason: 'set' | 'delete' | 'batch' | 'purge' | 'restore';
-  readonly timestamp: number;
 }
 
 export type StorageEventListener = (event: StorageChangedEvent) => void;

@@ -1,0 +1,13 @@
+{
+  "id": "core.ipcBridge",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "runtime": "main",
+  "provides": ["core.ipcBridge"],
+  "requires": [
+    "core.storage",
+    "core.eventBus",
+    "core.commandRegistry",
+    "core.permissionGate"
+  ]
+}
