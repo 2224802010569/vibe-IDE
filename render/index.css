@@ -1,8 +1,131 @@
+* {
+  box-sizing: border-box;
+}
+
+html,
 body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
   font-family:
     -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial,
     sans-serif;
-  margin: auto;
-  max-width: 38rem;
-  padding: 2rem;
+  background: #1e1e1e;
+  color: #e5e5e5;
+}
+
+.vibe-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+.vibe-workspace-row {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.vibe-slot-sidebar {
+  width: 260px;
+  border-right: 1px solid #333;
+  padding: 12px;
+  overflow-y: auto;
+}
+
+.vibe-center-col {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.vibe-slot-main {
+  flex: 1;
+  padding: 16px;
+  overflow: auto;
+}
+
+.vibe-slot-panel {
+  height: 180px;
+  border-top: 1px solid #333;
+  padding: 12px;
+  overflow: auto;
+}
+
+.vibe-slot-statusbar {
+  height: 28px;
+  border-top: 1px solid #333;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 12px;
+  background: #252526;
+}
+
+.vibe-card,
+.vibe-panel {
+  background: #252526;
+  border: 1px solid #3c3c3c;
+  border-radius: 6px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+}
+
+.vibe-panel-title,
+.vibe-card-title {
+  margin: 0 0 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.vibe-card-subtitle,
+.vibe-list-empty {
+  font-size: 12px;
+  color: #a0a0a0;
+}
+
+.vibe-button {
+  background: #0e639c;
+  color: #fff;
+  border: none;
+  border-radius: 4px;
+  padding: 6px 12px;
+  cursor: pointer;
+}
+
+.vibe-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.vibe-placeholder,
+.vibe-slot-error {
+  border: 1px dashed #666;
+  padding: 8px 10px;
+  border-radius: 4px;
+  color: #f0ad4e;
+  font-size: 12px;
+}
+
+.vibe-notify-area {
+  position: fixed;
+  right: 16px;
+  bottom: 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.vibe-notice {
+  padding: 8px 12px;
+  border-radius: 4px;
+  background: #333;
+  border-left: 4px solid #0e639c;
+  font-size: 13px;
+}
+
+.vibe-notice-error {
+  border-left-color: #d9534f;
 }
