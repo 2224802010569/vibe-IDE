@@ -1,15 +1,16 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { StorageService } from '../../../../src/main/core-services/storage';
 import { isIgnoredPath } from '../../../lib/ignore-match';
 import { normalizeRelativePath } from '../../../lib/path-normalize';
 import {
   CodingError,
+  WATCH_CONFIG,
+  WATCH_IGNORE_PATTERNS,
   type CheckpointDiff,
   type FsChangedEvent,
   type FsChangedItem,
-} from '../../contract';
+} from '../../../obj';
 import type {
   CheckpointPort,
   CodingEventBusPort,
@@ -17,6 +18,7 @@ import type {
   CodingStatePort,
   FsDirEntry,
   FsPort,
+  StorageServiceLike,
   WatchPort,
 } from '../../ports';
 
@@ -28,19 +30,35 @@ function resolveInRoot(params: {
   return clean === '' ? params.rootDir : path.join(params.rootDir, clean);
 }
 
+function getRootReal(rootDir: string): string {
+  return fs.existsSync(rootDir)
+    ? fs.realpathSync(rootDir)
+    : path.resolve(rootDir);
+}
+
+function findNearestExistingAncestor(targetPath: string): string | null {
+  let current = path.resolve(targetPath);
+  while (!fs.existsSync(current)) {
+    const parent = path.dirname(current);
+    if (parent === current) {
+      return null;
+    }
+    current = parent;
+  }
+  return current;
+}
+
 export function createNodeFsPort(params: {
-  readonly rootDir: string;
+  readonly getRoot: () => string;
   readonly trashItem?: (absPath: string) => Promise<void>;
 }): FsPort {
-  const rootReal = fs.existsSync(params.rootDir)
-    ? fs.realpathSync(params.rootDir)
-    : path.resolve(params.rootDir);
-
   return {
     async exists(relPath) {
+      const rootReal = getRootReal(params.getRoot());
       return fs.existsSync(resolveInRoot({ rootDir: rootReal, relPath }));
     },
     async stat(relPath) {
+      const rootReal = getRootReal(params.getRoot());
       const abs = resolveInRoot({ rootDir: rootReal, relPath });
       if (!fs.existsSync(abs)) {
         throw new CodingError({
@@ -56,6 +74,7 @@ export function createNodeFsPort(params: {
       };
     },
     async readBytes(relPath) {
+      const rootReal = getRootReal(params.getRoot());
       const abs = resolveInRoot({ rootDir: rootReal, relPath });
       if (!fs.existsSync(abs)) {
         throw new CodingError({
@@ -66,6 +85,7 @@ export function createNodeFsPort(params: {
       return new Uint8Array(fs.readFileSync(abs));
     },
     async writeAtomic({ relPath, bytes }) {
+      const rootReal = getRootReal(params.getRoot());
       const abs = resolveInRoot({ rootDir: rootReal, relPath });
       const dir = path.dirname(abs);
       fs.mkdirSync(dir, { recursive: true });
@@ -77,78 +97,100 @@ export function createNodeFsPort(params: {
       fs.renameSync(tmp, abs);
     },
     async mkdir(relPath) {
+      const rootReal = getRootReal(params.getRoot());
       const abs = resolveInRoot({ rootDir: rootReal, relPath });
       fs.mkdirSync(abs, { recursive: true });
     },
     async readdir(relPath): Promise<readonly FsDirEntry[]> {
+      const rootReal = getRootReal(params.getRoot());
       const abs = resolveInRoot({ rootDir: rootReal, relPath });
       const entries = fs.readdirSync(abs, { withFileTypes: true });
-      return entries.map((entry) => {
-        const entryPath = path.join(abs, entry.name);
-        const s = fs.statSync(entryPath);
-        return {
-          name: entry.name,
-          kind: entry.isDirectory() ? 'dir' : 'file',
-          sizeBytes: s.size,
-          mtimeMs: s.mtimeMs,
-        };
-      });
+      const results: FsDirEntry[] = [];
+      for (const entry of entries) {
+        try {
+          const entryPath = path.join(abs, entry.name);
+          const s = fs.lstatSync(entryPath);
+          if (s.isSymbolicLink()) {
+            continue;
+          }
+          results.push({
+            name: entry.name,
+            kind: s.isDirectory() ? 'dir' : 'file',
+            sizeBytes: s.size,
+            mtimeMs: s.mtimeMs,
+          });
+        } catch {
+          // Skip broken entries without failing the entire directory
+        }
+      }
+      return results;
     },
     async rename({ fromPath, toPath }) {
+      const rootReal = getRootReal(params.getRoot());
       const absFrom = resolveInRoot({ rootDir: rootReal, relPath: fromPath });
       const absTo = resolveInRoot({ rootDir: rootReal, relPath: toPath });
       fs.mkdirSync(path.dirname(absTo), { recursive: true });
       fs.renameSync(absFrom, absTo);
     },
     async trash(relPath) {
+      if (!params.trashItem) {
+        throw new CodingError({
+          code: 'INVALID_OPERATION',
+          message: 'trashItem handler is required for safe deletion',
+        });
+      }
+      const rootReal = getRootReal(params.getRoot());
       const abs = resolveInRoot({ rootDir: rootReal, relPath });
       if (!fs.existsSync(abs)) {
         return;
       }
-      if (params.trashItem) {
-        await params.trashItem(abs);
-        return;
-      }
-      fs.rmSync(abs, { recursive: true, force: true });
+      await params.trashItem(abs);
     },
     async isInsideRoot(relPath) {
+      const rootReal = getRootReal(params.getRoot());
       const abs = resolveInRoot({ rootDir: rootReal, relPath });
-      const checkTarget = fs.existsSync(abs) ? abs : path.dirname(abs);
-      if (!fs.existsSync(checkTarget)) {
-        return path.resolve(abs).startsWith(rootReal);
+      const ancestor = findNearestExistingAncestor(abs);
+      if (!ancestor) {
+        return false;
       }
-      const realTarget = fs.realpathSync(checkTarget);
+      const realAncestor = fs.realpathSync(ancestor);
       return (
-        realTarget === rootReal ||
-        realTarget.startsWith(`${rootReal}${path.sep}`)
+        realAncestor === rootReal ||
+        realAncestor.startsWith(`${rootReal}${path.sep}`)
       );
     },
   };
 }
 
 export function createNodeWatchPort(params: {
-  readonly rootDir: string;
+  readonly getRoot: () => string;
   readonly debounceMs?: number;
 }): WatchPort {
   return {
-    watch({ onBatch }) {
+    watch({ onBatch, onError }) {
+      const rootDir = params.getRoot();
       const pending = new Map<string, FsChangedItem>();
       let timer: ReturnType<typeof setTimeout> | null = null;
-      const delay = params.debounceMs ?? 120;
+      const delay = params.debounceMs ?? WATCH_CONFIG.DEBOUNCE_MS;
 
       const watcher = fs.watch(
-        params.rootDir,
+        rootDir,
         { recursive: true },
-        (_eventType, filename) => {
+        (eventType, filename) => {
           if (!filename) {
             return;
           }
           const relPath = String(filename).replaceAll('\\', '/');
-          if (isIgnoredPath({ relPath })) {
+          if (isIgnoredPath({ relPath, patterns: WATCH_IGNORE_PATTERNS })) {
             return;
           }
-          const abs = path.join(params.rootDir, relPath);
-          const kind = fs.existsSync(abs) ? 'update' : 'delete';
+          const abs = path.join(rootDir, relPath);
+          const exists = fs.existsSync(abs);
+          const kind: FsChangedItem['kind'] = !exists
+            ? 'delete'
+            : eventType === 'rename'
+              ? 'create'
+              : 'update';
           pending.set(relPath, { path: relPath, kind });
 
           if (timer) {
@@ -165,6 +207,10 @@ export function createNodeWatchPort(params: {
         },
       );
 
+      watcher.on('error', (error) => {
+        onError?.(error instanceof Error ? error : new Error(String(error)));
+      });
+
       return () => {
         if (timer) {
           clearTimeout(timer);
@@ -176,24 +222,23 @@ export function createNodeWatchPort(params: {
 }
 
 export function createHostedCodingPorts(params: {
-  readonly rootDir: string;
-  readonly storage: StorageService;
+  readonly getRoot: () => string;
+  readonly storage: StorageServiceLike;
   readonly onEvent: (event: FsChangedEvent) => void;
   readonly trashItem?: (absPath: string) => Promise<void>;
   readonly checkpoint?: CheckpointPort;
+  readonly debounceMs?: number;
 }): CodingPorts {
   const fsPort = createNodeFsPort({
-    rootDir: params.rootDir,
+    getRoot: params.getRoot,
     trashItem: params.trashItem,
   });
 
   const checkpoints = new Map<string, CheckpointDiff>();
-  let seq = 0;
 
   const defaultCheckpoint: CheckpointPort = {
     async createBeforeMutation({ path: targetPath, beforeContent }) {
-      seq += 1;
-      const id = `cp-${Date.now()}-${seq}`;
+      const id = `cp-${crypto.randomUUID()}`;
       checkpoints.set(id, {
         checkpointId: id,
         path: targetPath,
@@ -223,6 +268,19 @@ export function createHostedCodingPorts(params: {
           message: `Checkpoint not found: "${checkpointId}"`,
         });
       }
+      if (diff.afterContent !== null && (await fsPort.exists(diff.path))) {
+        const currentBytes = await fsPort.readBytes(diff.path);
+        const currentText = new TextDecoder('utf-8', {
+          fatal: true,
+          ignoreBOM: true,
+        }).decode(currentBytes);
+        if (currentText !== diff.afterContent) {
+          throw new CodingError({
+            code: 'FILE_CONFLICT',
+            message: `Cannot revert "${diff.path}": modified after checkpoint`,
+          });
+        }
+      }
       if (diff.beforeContent === null) {
         await fsPort.trash(diff.path);
       } else {
@@ -238,14 +296,13 @@ export function createHostedCodingPorts(params: {
 
   const state: CodingStatePort = {
     get({ workspaceId, key, defaultValue }) {
-      const scope = { kind: 'workspace', workspaceId } as const;
-      if (
-        !params.storage.list({ scope }).length &&
-        defaultValue !== undefined
-      ) {
-        // Scope is assumed open by lifecycle; return value or default
-      }
-      return params.storage.get({ scope, key, defaultValue }) ?? defaultValue;
+      return (
+        params.storage.get({
+          scope: { kind: 'workspace', workspaceId },
+          key,
+          defaultValue,
+        }) ?? defaultValue
+      );
     },
     set({ workspaceId, key, value }) {
       params.storage.set({
@@ -253,6 +310,14 @@ export function createHostedCodingPorts(params: {
         key,
         value,
       });
+    },
+    flush(workspaceId) {
+      params.storage.flushScope?.({
+        scope: { kind: 'workspace', workspaceId },
+      });
+    },
+    switchWorkspace(workspaceId) {
+      params.storage.switchWorkspace?.({ workspaceId });
     },
   };
 
@@ -262,7 +327,10 @@ export function createHostedCodingPorts(params: {
 
   return {
     fs: fsPort,
-    watch: createNodeWatchPort({ rootDir: params.rootDir }),
+    watch: createNodeWatchPort({
+      getRoot: params.getRoot,
+      debounceMs: params.debounceMs,
+    }),
     checkpoint: params.checkpoint ?? defaultCheckpoint,
     state,
     eventBus,

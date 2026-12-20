@@ -1,14 +1,4 @@
-export type EolStyle = '\n' | '\r\n';
-
-export interface BufferState {
-  readonly path: string;
-  readonly content: string;
-  readonly savedVersion: string;
-  readonly eol: EolStyle;
-  readonly language: string;
-  readonly dirty: boolean;
-  readonly conflict: boolean;
-}
+import { BINARY_SAMPLE_BYTES, type BufferState, type EolStyle } from '../obj';
 
 export function detectEol(text: string): EolStyle {
   return text.includes('\r\n') ? '\r\n' : '\n';
@@ -25,7 +15,7 @@ export function applyEol(params: {
 }
 
 export function isBinaryBytes(bytes: Uint8Array): boolean {
-  const sampleLength = Math.min(bytes.length, 8192);
+  const sampleLength = Math.min(bytes.length, BINARY_SAMPLE_BYTES);
   if (sampleLength === 0) {
     return false;
   }

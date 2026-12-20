@@ -1,10 +1,12 @@
-import type { CodingUiState, TabInfo } from '../api/contract';
-import type { CodingStatePort } from '../api/ports';
+import type { CodingStatePort, UiStatePort } from '../api/ports';
+import {
+  STORAGE_KEYS,
+  type CodingLimits,
+  type CodingUiState,
+  type TabInfo,
+} from '../obj';
 
-const EXPANDED_KEY = 'core.coding.expanded';
-const TABS_KEY = 'core.coding.tabs';
-
-export class CodingUiStateStore {
+export class CodingUiStateStore implements UiStatePort {
   private readonly state: CodingStatePort;
 
   constructor(state: CodingStatePort) {
@@ -14,7 +16,7 @@ export class CodingUiStateStore {
   getExpanded(workspaceId: string): readonly string[] {
     return this.state.get<readonly string[]>({
       workspaceId,
-      key: EXPANDED_KEY,
+      key: STORAGE_KEYS.EXPANDED,
       defaultValue: [],
     });
   }
@@ -25,7 +27,7 @@ export class CodingUiStateStore {
   }): void {
     this.state.set({
       workspaceId: params.workspaceId,
-      key: EXPANDED_KEY,
+      key: STORAGE_KEYS.EXPANDED,
       value: params.expanded,
     });
   }
@@ -33,7 +35,7 @@ export class CodingUiStateStore {
   getTabs(workspaceId: string): readonly TabInfo[] {
     return this.state.get<readonly TabInfo[]>({
       workspaceId,
-      key: TABS_KEY,
+      key: STORAGE_KEYS.TABS,
       defaultValue: [],
     });
   }
@@ -44,8 +46,17 @@ export class CodingUiStateStore {
   }): void {
     this.state.set({
       workspaceId: params.workspaceId,
-      key: TABS_KEY,
+      key: STORAGE_KEYS.TABS,
       value: params.tabs,
+    });
+    this.state.flush?.(params.workspaceId);
+  }
+
+  getLimits(workspaceId: string): Partial<CodingLimits> {
+    return this.state.get<Partial<CodingLimits>>({
+      workspaceId,
+      key: STORAGE_KEYS.LIMITS,
+      defaultValue: {},
     });
   }
 
@@ -54,5 +65,13 @@ export class CodingUiStateStore {
       expanded: this.getExpanded(workspaceId),
       tabs: this.getTabs(workspaceId),
     };
+  }
+
+  flush(workspaceId: string): void {
+    this.state.flush?.(workspaceId);
+  }
+
+  switchWorkspace(workspaceId: string): void {
+    this.state.switchWorkspace?.(workspaceId);
   }
 }

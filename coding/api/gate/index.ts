@@ -1,13 +1,19 @@
+import { isAgentDeniedPath } from '../../lib/ignore-match';
 import { normalizeRelativePath } from '../../lib/path-normalize';
-import { CodingError, type CodingActor } from '../contract';
-import type { FsPort } from '../ports';
-
-export const MAX_USER_FILE_BYTES = 5 * 1024 * 1024;
-export const MAX_AGENT_FILE_BYTES = 1 * 1024 * 1024;
+import {
+  CODING_ERROR_CODES,
+  CodingError,
+  DEFAULT_LIMITS,
+  validateCommandPayload,
+  type CodingActor,
+  type CodingLimits,
+} from '../../obj';
+import type { GatePort } from '../ports';
 
 export async function assertSafePath(params: {
   readonly rawPath: string;
-  readonly fs: FsPort;
+  readonly isInsideRoot: (relPath: string) => Promise<boolean>;
+  readonly actor?: CodingActor;
   readonly allowRoot?: boolean;
 }): Promise<string> {
   if (
@@ -15,7 +21,7 @@ export async function assertSafePath(params: {
     /^[a-zA-Z]:[\\/]/.test(params.rawPath)
   ) {
     throw new CodingError({
-      code: 'PATH_OUTSIDE_ROOT',
+      code: CODING_ERROR_CODES.PATH_OUTSIDE_ROOT,
       message: `Absolute path is not allowed: "${params.rawPath}"`,
     });
   }
@@ -25,22 +31,29 @@ export async function assertSafePath(params: {
     normalized = normalizeRelativePath(params.rawPath);
   } catch (error) {
     throw new CodingError({
-      code: 'PATH_OUTSIDE_ROOT',
+      code: CODING_ERROR_CODES.PATH_OUTSIDE_ROOT,
       message: error instanceof Error ? error.message : 'Invalid path',
     });
   }
 
   if (normalized === '' && !params.allowRoot) {
     throw new CodingError({
-      code: 'INVALID_OPERATION',
+      code: CODING_ERROR_CODES.INVALID_OPERATION,
       message: 'Root path is not allowed for this operation',
     });
   }
 
-  const inside = await params.fs.isInsideRoot(normalized);
+  if (params.actor?.kind === 'agent' && isAgentDeniedPath(normalized)) {
+    throw new CodingError({
+      code: CODING_ERROR_CODES.PERMISSION_DENIED,
+      message: `Agent access denied for protected path: "${normalized}"`,
+    });
+  }
+
+  const inside = await params.isInsideRoot(normalized);
   if (!inside) {
     throw new CodingError({
-      code: 'PATH_OUTSIDE_ROOT',
+      code: CODING_ERROR_CODES.PATH_OUTSIDE_ROOT,
       message: `Path escapes workspace root: "${normalized}"`,
     });
   }
@@ -51,12 +64,17 @@ export async function assertSafePath(params: {
 export function assertFileSizeAllowed(params: {
   readonly sizeBytes: number;
   readonly actor: CodingActor;
+  readonly limits?: Partial<CodingLimits>;
 }): void {
-  const limit =
-    params.actor.kind === 'agent' ? MAX_AGENT_FILE_BYTES : MAX_USER_FILE_BYTES;
+  const maxAgent =
+    params.limits?.maxAgentFileBytes ?? DEFAULT_LIMITS.maxAgentFileBytes;
+  const maxUser =
+    params.limits?.maxUserFileBytes ?? DEFAULT_LIMITS.maxUserFileBytes;
+  const limit = params.actor.kind === 'agent' ? maxAgent : maxUser;
+
   if (params.sizeBytes > limit) {
     throw new CodingError({
-      code: 'FILE_TOO_LARGE',
+      code: CODING_ERROR_CODES.FILE_TOO_LARGE,
       message: `File size ${params.sizeBytes} exceeds limit ${limit} for ${params.actor.kind}`,
     });
   }
@@ -65,8 +83,37 @@ export function assertFileSizeAllowed(params: {
 export function assertActorAllowed(actor: CodingActor): void {
   if (actor.kind === 'agent' && actor.agentId.trim() === '') {
     throw new CodingError({
-      code: 'PERMISSION_DENIED',
+      code: CODING_ERROR_CODES.PERMISSION_DENIED,
       message: 'Agent actor must provide a non-empty agentId',
     });
   }
+}
+
+export function assertCommandPayloadValid(params: {
+  readonly command: string;
+  readonly payload: unknown;
+}): void {
+  const result = validateCommandPayload(params);
+  if (!result.ok) {
+    throw new CodingError({
+      code: CODING_ERROR_CODES.INVALID_PAYLOAD,
+      message: result.errors.join('; '),
+    });
+  }
+}
+
+export function createCodingGate(params: {
+  readonly isInsideRoot: (relPath: string) => Promise<boolean>;
+}): GatePort {
+  return {
+    assertActorAllowed,
+    assertFileSizeAllowed,
+    assertSafePath: (input) =>
+      assertSafePath({
+        rawPath: input.rawPath,
+        isInsideRoot: params.isInsideRoot,
+        actor: input.actor,
+        allowRoot: input.allowRoot,
+      }),
+  };
 }

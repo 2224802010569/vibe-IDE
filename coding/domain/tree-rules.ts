@@ -1,12 +1,4 @@
-export type TreeNodeKind = 'dir' | 'file';
-
-export interface TreeNode {
-  readonly path: string;
-  readonly name: string;
-  readonly kind: TreeNodeKind;
-  readonly sizeBytes?: number;
-  readonly mtimeMs?: number;
-}
+import type { TreeNode } from '../obj';
 
 export function sortTreeNodes(nodes: readonly TreeNode[]): readonly TreeNode[] {
   return [...nodes].sort((a, b) => {

@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import {
   getParentRelativePath,
   normalizeRelativePath,
@@ -37,7 +38,6 @@ export function createStandaloneCodingPorts(params?: {
   const watchListeners = new Set<(changes: readonly FsChangedItem[]) => void>();
   const checkpoints = new Map<string, CheckpointDiff>();
   const stateMap = new Map<string, unknown>();
-  let cpSeq = 0;
 
   const ensureParentDirs = (relPath: string): void => {
     const parent = getParentRelativePath(relPath);
@@ -167,12 +167,11 @@ export function createStandaloneCodingPorts(params?: {
   };
 
   const checkpoint: CheckpointPort = {
-    async createBeforeMutation({ path, beforeContent }) {
-      cpSeq += 1;
-      const id = `cp-${cpSeq}`;
+    async createBeforeMutation({ path: targetPath, beforeContent }) {
+      const id = `cp-${crypto.randomUUID()}`;
       checkpoints.set(id, {
         checkpointId: id,
-        path,
+        path: targetPath,
         beforeContent,
         afterContent: null,
         createdAt: Date.now(),
@@ -198,6 +197,19 @@ export function createStandaloneCodingPorts(params?: {
           code: 'NOT_FOUND',
           message: `Checkpoint not found: "${checkpointId}"`,
         });
+      }
+      if (diff.afterContent !== null && (await fsPort.exists(diff.path))) {
+        const currentBytes = await fsPort.readBytes(diff.path);
+        const currentText = new TextDecoder('utf-8', {
+          fatal: true,
+          ignoreBOM: true,
+        }).decode(currentBytes);
+        if (currentText !== diff.afterContent) {
+          throw new CodingError({
+            code: 'FILE_CONFLICT',
+            message: `Cannot revert "${diff.path}": modified after checkpoint`,
+          });
+        }
       }
       if (diff.beforeContent === null) {
         await fsPort.trash(diff.path);

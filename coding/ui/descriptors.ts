@@ -1,42 +1,37 @@
-export interface CodingUiDescriptor {
-  readonly id: string;
-  readonly type: string;
-  readonly slot: string;
-  readonly props?: Record<string, unknown>;
-  readonly bind?: Record<string, string>;
-  readonly onAction?: Record<
-    string,
-    { readonly command: string; readonly args?: Record<string, unknown> }
-  >;
-}
+import {
+  COMMANDS,
+  STORAGE_KEYS,
+  UI_IDS,
+  type CodingUiDescriptor,
+} from '../obj';
 
 export const CODING_UI_DESCRIPTORS: readonly CodingUiDescriptor[] = [
   {
-    id: 'core.coding.sidebar.fileTree',
-    type: 'fileTree',
-    slot: 'sidebar',
+    id: UI_IDS.DESCRIPTORS.FILE_TREE,
+    type: UI_IDS.COMPONENTS.FILE_TREE,
+    slot: UI_IDS.SLOTS.SIDEBAR,
     props: {
-      title: 'Explorer',
+      title: UI_IDS.TITLES.EXPLORER,
     },
     bind: {
-      expanded: 'core.coding.expanded',
+      expanded: STORAGE_KEYS.EXPANDED,
     },
     onAction: {
-      openFile: { command: 'core.coding.file.read' },
-      toggleDir: { command: 'core.coding.tree.toggleExpand' },
-      listChildren: { command: 'core.coding.tree.list' },
+      openFile: { command: COMMANDS.BUFFER_OPEN_TAB },
+      toggleDir: { command: COMMANDS.TREE_TOGGLE_EXPAND },
+      listChildren: { command: COMMANDS.TREE_LIST },
     },
   },
   {
-    id: 'core.coding.main.codeEditor',
-    type: 'codeEditor',
-    slot: 'main',
+    id: UI_IDS.DESCRIPTORS.CODE_EDITOR,
+    type: UI_IDS.COMPONENTS.CODE_EDITOR,
+    slot: UI_IDS.SLOTS.MAIN,
     bind: {
-      tabs: 'core.coding.tabs',
+      tabs: STORAGE_KEYS.TABS,
     },
     onAction: {
-      saveFile: { command: 'core.coding.file.write' },
-      closeTab: { command: 'core.coding.buffer.closeTab' },
+      saveFile: { command: COMMANDS.FILE_WRITE },
+      closeTab: { command: COMMANDS.BUFFER_CLOSE_TAB },
     },
   },
 ];

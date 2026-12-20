@@ -1,10 +1,11 @@
+import type { CodingPorts } from '../api/ports';
 import type {
   CheckpointDiff,
   FileReadResult,
   FileWriteResult,
-} from '../api/contract';
-import type { CodingPorts } from '../api/ports';
-import type { TreeNode, TreeNodeKind } from '../domain';
+  TreeNode,
+  TreeNodeKind,
+} from '../obj';
 import type { FileOps } from './file-ops';
 import type { TreeOps } from './tree-ops';
 
@@ -48,7 +49,7 @@ export class AgentOps {
     readonly path: string;
     readonly content: string;
     readonly expectedVersion?: string;
-  }): Promise<FileWriteResult & { readonly checkpointId?: string }> {
+  }): Promise<FileWriteResult> {
     return this.fileOps.writeFile({
       path: params.path,
       content: params.content,

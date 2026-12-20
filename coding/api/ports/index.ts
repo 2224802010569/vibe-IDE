@@ -1,9 +1,13 @@
-import type { TreeNodeKind } from '../../domain';
 import type {
   CheckpointDiff,
+  CodingActor,
+  CodingLimits,
+  CodingUiState,
   FsChangedEvent,
   FsChangedItem,
-} from '../contract';
+  TabInfo,
+  TreeNodeKind,
+} from '../../obj';
 
 export interface FsStat {
   readonly kind: TreeNodeKind;
@@ -39,6 +43,7 @@ export interface FsPort {
 export interface WatchPort {
   watch(params: {
     readonly onBatch: (changes: readonly FsChangedItem[]) => void;
+    readonly onError?: (error: Error) => void;
   }): () => void;
 }
 
@@ -68,10 +73,75 @@ export interface CodingStatePort {
     readonly key: string;
     readonly value: unknown;
   }): void;
+  flush?(workspaceId: string): void;
+  switchWorkspace?(workspaceId: string): void;
+}
+
+export interface UiStatePort {
+  getExpanded(workspaceId: string): readonly string[];
+  setExpanded(params: {
+    readonly workspaceId: string;
+    readonly expanded: readonly string[];
+  }): void;
+  getTabs(workspaceId: string): readonly TabInfo[];
+  setTabs(params: {
+    readonly workspaceId: string;
+    readonly tabs: readonly TabInfo[];
+  }): void;
+  getLimits(workspaceId: string): Partial<CodingLimits>;
+  getSnapshot(workspaceId: string): CodingUiState;
+  flush(workspaceId: string): void;
+  switchWorkspace(workspaceId: string): void;
+}
+
+export interface GatePort {
+  assertActorAllowed(actor: CodingActor): void;
+  assertSafePath(params: {
+    readonly rawPath: string;
+    readonly actor?: CodingActor;
+    readonly allowRoot?: boolean;
+  }): Promise<string>;
+  assertFileSizeAllowed(params: {
+    readonly sizeBytes: number;
+    readonly actor: CodingActor;
+    readonly limits?: Partial<CodingLimits>;
+  }): void;
+}
+
+export interface StorageServiceLike {
+  get<T = unknown>(params: {
+    readonly scope:
+      | { readonly kind: 'app' }
+      | { readonly kind: 'workspace'; readonly workspaceId: string };
+    readonly key: string;
+    readonly defaultValue?: T;
+  }): T | undefined;
+  set(params: {
+    readonly scope:
+      | { readonly kind: 'app' }
+      | { readonly kind: 'workspace'; readonly workspaceId: string };
+    readonly key: string;
+    readonly value: unknown;
+  }): unknown;
+  flushScope?(params: {
+    readonly scope:
+      | { readonly kind: 'app' }
+      | { readonly kind: 'workspace'; readonly workspaceId: string };
+  }): void;
+  switchWorkspace?(params: { readonly workspaceId: string }): unknown;
 }
 
 export interface CodingEventBusPort {
   emit(event: FsChangedEvent): void;
+}
+
+export type CommandHandler = (payload: unknown) => Promise<unknown> | unknown;
+
+export interface CommandRegistryPort {
+  register(params: {
+    readonly command: string;
+    readonly handler: CommandHandler;
+  }): () => void;
 }
 
 export interface CodingPorts {
