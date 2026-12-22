@@ -1,26 +1,19 @@
-src/
-├─ main.ts            chỉ gọi main/run (entry của Forge)
-├─ preload.ts         chỉ expose vibeBridge
-└─ main/
-   ├─ run.ts          composition root, nơi duy nhất biết mọi module
-   ├─ app/            window · lifecycle · shutdown
-   ├─ lib/            log (đã có) · hàm thuần dùng chung
-   └─ core-services/
-      ├─ storage/             giữ nguyên
-      ├─ event-bus/
-      ├─ command-registry/
-      ├─ permission-gate/
-      ├─ extension-manager/
-      ├─ process-host/
-      ├─ agent-bridge/
-      └─ ipc-bridge/
+| Thành phần | Công dụng | Nhóm |
+|---|---|---|
+| Command palette / quick open | Gõ để tìm lệnh, tìm file | Render (khung), Module (lệnh) |
+| Phím tắt | Gắn phím vào command, dùng chung với palette và menu | Module (mặc định), SQL (người dùng đổi) |
+| Context và focus (`when`) | Bật/tắt menu, phím tắt theo ngữ cảnh | Render |
+| Dialog / modal | Xác nhận xoá, hỏi lưu file | Render (khung), Module (nội dung) |
+| Thông báo và tiến trình | Toast, thanh loading, lịch sử thông báo | Render, Module (nội dung) |
+| Resize, ẩn/hiện, kéo thả vùng | Chỉnh sidebar, terminal-zone | Render (thao tác), SQL (kết quả) |
 
-Mỗi core-service theo mẫu rút gọn của "3_tree file":
-  <svc>/
-  ├─ module.json
-  ├─ obj/{const,entity,schema,error}
-  ├─ api/{contract,gate,ports,adapters}
-  ├─ domain/   luật thuần
-  ├─ usecase/  luồng nghiệp vụ
-  ├─ data/     chỉ module cần lưu (extension-manager)
-  └─ tests/
+**Có thể làm sau**
+
+| Thành phần | Công dụng | Nhóm |
+|---|---|---|
+| Trang Settings | Chỉnh cấu hình | Module (mục), SQL (giá trị) |
+| Theme | Bộ màu dùng chung | Render, SQL (lựa chọn) |
+| Breadcrumbs | Đường dẫn file trên editor | Render |
+| Màn hình trống / Welcome | Main-zone khi chưa mở gì | Module |
+| Tooltip | Chú thích icon ở activebar | Render (khung), Module (chữ) |
+| Layout theo mục đích | Theia gọi là perspective, hiện còn là tính năng thử nghiệm | SQL |

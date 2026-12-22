@@ -129,3 +129,15 @@ body {
 .vibe-notice-error {
   border-left-color: #d9534f;
 }
+
+.vibe-slot[hidden] { display: none; }
+.vibe-slot-topbar { display: flex; gap: 8px; height: 32px; border-bottom: 1px solid #333; }
+.vibe-slot-activitybar { width: 48px; }
+.vibe-slot-auxbar { overflow-y: auto; border-left: 1px solid #333; }
+.vibe-workspace-row[data-activity-side='right'] { flex-direction: row-reverse; }
+.vibe-main-zone { display: flex; flex: 1; min-height: 0; }
+.vibe-group { display: flex; flex-direction: column; flex-basis: 0; min-width: 0; }
+.vibe-tab-bar { display: flex; overflow-x: auto; }
+.vibe-tab button { background: none; border: none; color: inherit; padding: 6px 8px; cursor: pointer; }
+.vibe-tab.is-active { border-bottom: 2px solid #0e639c; }
+.vibe-tab-content { flex: 1; overflow: auto; }

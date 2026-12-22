@@ -1,5 +1,5 @@
-import { BrowserWindow } from 'electron';
-import path from 'node:path';
+import { BrowserWindow } from "electron";
+import path from "node:path";
 
 export function createMainWindow(params: {
   readonly devServerUrl?: string;
@@ -9,7 +9,7 @@ export function createMainWindow(params: {
     width: 1200,
     height: 800,
     webPreferences: {
-      preload: path.join(__dirname, 'preload.js'),
+      preload: path.join(__dirname, "preload.js"),
       contextIsolation: true,
       nodeIntegration: false,
     },
@@ -23,6 +23,6 @@ export function createMainWindow(params: {
     );
   }
 
-  mainWindow.webContents.openDevTools();
+  mainWindow.webContents.openDevTools({ mode: "detach" });
   return mainWindow;
 }
